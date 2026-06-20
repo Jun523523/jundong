@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocaMaster - 바이브코딩 영단어장</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans flex flex-col">
+
+    <nav class="bg-indigo-600 text-white p-4 shadow-md">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide">📚 VocaMaster</h1>
+            <span class="text-xs bg-indigo-800 px-2 py-1 rounded-full">기말 대체 과제 제출용</span>
+        </div>
+    </nav>
+
+    <main class="max-w-md mx-auto w-full p-4 flex-1 flex flex-col justify-center">
+        
+        <div class="mb-6">
+            <div class="flex justify-between text-sm text-gray-600 mb-2 font-semibold">
+                <span>학습 진행률</span>
+                <span id="progress-text">0 / 0</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                <div id="progress-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div id="flashcard" class="bg-white rounded-3xl shadow-lg p-10 min-h-[300px] flex flex-col items-center justify-center cursor-pointer border-2 border-transparent hover:border-indigo-100 transition-all select-none relative">
+            <div class="absolute top-4 right-4">
+                <span id="status-badge" class="px-3 py-1 text-xs font-bold rounded-full bg-gray-100 text-gray-400">미암기</span>
+            </div>
+            
+            <h2 id="word-en" class="text-5xl font-extrabold text-slate-800 mb-6 text-center break-words w-full">Word</h2>
+            
+            <div id="word-ko" class="text-2xl font-bold text-indigo-600 opacity-0 transition-opacity duration-300 text-center">단어 뜻</div>
+            
+            <p id="hint-text" class="text-sm text-slate-400 absolute bottom-6">카드를 클릭하면 뜻이 보입니다</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mt-8">
+            <button id="btn-prev" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl shadow-sm transition">
+                👈 이전 단어
+            </button>
+            <button id="btn-next" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-md transition">
+                다음 단어 👉
+            </button>
+        </div>
+
+        <button id="btn-memorize" class="mt-4 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-md transition flex justify-center items-center gap-2">
+            <span>✅ 이 단어는 완벽히 외웠어요!</span>
+        </button>
+
+        <button id="btn-reset" class="mt-6 text-sm text-slate-400 hover:text-slate-600 underline text-center w-full">
+            학습 기록 초기화
+        </button>
+    </main>
+
+    <script>
+        // 1. 초기 단어 데이터베이스 세팅 (원하는 단어로 수정 가능)
+        const initialVocabData = [
+            { id: 1, en: "vibe", ko: "분위기, 낌새", memorized: false },
+            { id: 2, en: "implement", ko: "구현하다, 실행하다", memorized: false },
+            { id: 3, en: "assignment", ko: "과제, 임무", memorized: false },
+            { id: 4, en: "evaluate", ko: "평가하다", memorized: false },
+            { id: 5, en: "imagination", ko: "상상력", memorized: false },
+            { id: 6, en: "substitute", ko: "대체하다, 대신하다", memorized: false }
+        ];
+
+        let vocabList = [];
+        let currentIndex = 0;
+        let isShowingMeaning = false;
+
+        // 2. DOM 요소 가져오기
+        const flashcard = document.getElementById('flashcard');
+        const wordEn = document.getElementById('word-en');
+        const wordKo = document.getElementById('word-ko');
+        const hintText = document.getElementById('hint-text');
+        const statusBadge = document.getElementById('status-badge');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const btnMemorize = document.getElementById('btn-memorize');
+        const btnReset = document.getElementById('btn-reset');
+
+        // 3. 데이터 로드 및 초기화
+        function init() {
+            // 브라우저 저장소(localStorage)에서 학습 기록 불러오기
+            const savedData = localStorage.getItem('vocaMasterData');
+            if (savedData) {
+                vocabList = JSON.parse(savedData);
+            } else {
+                vocabList = JSON.parse(JSON.stringify(initialVocabData));
+            }
+            updateUI();
+        }
+
+        // 4. 화면 업데이트 로직
+        function updateUI() {
+            if (vocabList.length === 0) return;
+
+            const currentWord = vocabList[currentIndex];
+            wordEn.innerText = currentWord.en;
+            wordKo.innerText = currentWord.ko;
+            
+            // 뜻 숨기기 상태 초기화
+            isShowingMeaning = false;
+            wordKo.classList.replace('opacity-100', 'opacity-0');
+            hintText.innerText = "카드를 클릭하면 뜻이 보입니다";
+
+            // 암기 상태 배지 업데이트
+            if (currentWord.memorized) {
+                statusBadge.innerText = "✅ 암기완료";
+                statusBadge.classList.replace('bg-gray-100', 'bg-emerald-100');
+                statusBadge.classList.replace('text-gray-400', 'text-emerald-600');
+                btnMemorize.innerText = "취소 (다시 학습하기)";
+                btnMemorize.classList.replace('bg-emerald-500', 'bg-slate-400');
+                btnMemorize.classList.replace('hover:bg-emerald-600', 'hover:bg-slate-500');
+            } else {
+                statusBadge.innerText = "미암기";
+                statusBadge.classList.replace('bg-emerald-100', 'bg-gray-100');
+                statusBadge.classList.replace('text-emerald-600', 'text-gray-400');
+                btnMemorize.innerText = "✅ 이 단어는 완벽히 외웠어요!";
+                btnMemorize.classList.replace('bg-slate-400', 'bg-emerald-500');
+                btnMemorize.classList.replace('hover:bg-slate-500', 'hover:bg-emerald-600');
+            }
+
+            // 진행률 계산
+            const memorizedCount = vocabList.filter(w => w.memorized).length;
+            const totalCount = vocabList.length;
+            const percentage = Math.round((memorizedCount / totalCount) * 100);
+            
+            progressText.innerText = `암기 완료 ${memorizedCount} / ${totalCount}`;
+            progressBar.style.width = `${percentage}%`;
+
+            // 버튼 비활성화 처리
+            btnPrev.disabled = currentIndex === 0;
+            btnPrev.classList.toggle('opacity-50', currentIndex === 0);
+            btnNext.disabled = currentIndex === vocabList.length - 1;
+            btnNext.classList.toggle('opacity-50', currentIndex === vocabList.length - 1);
+        }
+
+        // 5. 이벤트 리스너 등록
+        
+        // 카드 클릭 시 뜻 보여주기/숨기기
+        flashcard.addEventListener('click', () => {
+            isShowingMeaning = !isShowingMeaning;
+            if (isShowingMeaning) {
+                wordKo.classList.replace('opacity-0', 'opacity-100');
+                hintText.innerText = "클릭하면 뜻이 숨겨집니다";
+            } else {
+                wordKo.classList.replace('opacity-100', 'opacity-0');
+                hintText.innerText = "카드를 클릭하면 뜻이 보입니다";
+            }
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateUI();
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            if (currentIndex < vocabList.length - 1) {
+                currentIndex++;
+                updateUI();
+            }
+        });
+
+        // 암기 완료 토글 및 로컬스토리지 저장
+        btnMemorize.addEventListener('click', () => {
+            vocabList[currentIndex].memorized = !vocabList[currentIndex].memorized;
+            localStorage.setItem('vocaMasterData', JSON.stringify(vocabList));
+            updateUI();
+            
+            // 방금 외웠고, 다음 단어가 남아있다면 자동으로 다음 단어로 넘어가기
+            if (vocabList[currentIndex].memorized && currentIndex < vocabList.length - 1) {
+                setTimeout(() => {
+                    currentIndex++;
+                    updateUI();
+                }, 400);
+            }
+        });
+
+        // 데이터 초기화
+        btnReset.addEventListener('click', () => {
+            if (confirm("학습 기록을 모두 초기화하시겠습니까?")) {
+                localStorage.removeItem('vocaMasterData');
+                currentIndex = 0;
+                init();
+            }
+        });
+
+        // 앱 시작
+        init();
+    </script>
+</body>
+</html>
